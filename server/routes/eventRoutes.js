@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.post("/", auth, createEvent);
 router.get("/", auth, getMyEvents);
-router.put("/:id", auth, updateEvent);
+router.patch("/:id/status", auth, updateEvent);
 router.delete("/:id", auth, deleteEvent);
 
 export default router;

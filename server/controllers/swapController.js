@@ -49,7 +49,7 @@ export const respondSwap = async (req, res) => {
       return res.json({ message: "Rejected" });
     }
 
-    // Swap owners
+ 
     const mySlot = swap.mySlotId;
     const theirSlot = swap.theirSlotId;
     const tempUser = mySlot.userId;
@@ -64,6 +64,29 @@ export const respondSwap = async (req, res) => {
     await Event.updateMany({ _id: { $in: [mySlot._id, theirSlot._id] } }, { status: "BUSY" });
 
     res.json({ message: "Swap completed" });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+export const getIncomingRequests = async (req, res) => {
+  try {
+    const incoming = await SwapRequest.find({ recipientId: req.user.id })
+      .populate("mySlotId")
+      .populate("theirSlotId")
+      .populate("requesterId", "name email");
+    res.json(incoming);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+export const getOutgoingRequests = async (req, res) => {
+  try {
+    const outgoing = await SwapRequest.find({ requesterId: req.user.id })
+      .populate("mySlotId")
+      .populate("theirSlotId")
+      .populate("recipientId", "name email");
+    res.json(outgoing);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

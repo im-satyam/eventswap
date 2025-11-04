@@ -1,80 +1,115 @@
-import { useState, useEffect } from 'react';
-import api from '../api/axiosConfig';
-import { type SwapRequest } from '../types';
-import { format } from 'date-fns';
+import axios from "axios";
+import { useEffect, useState } from "react";
 
 const RequestsPage = () => {
-  const [incoming, setIncoming] = useState<SwapRequest[]>([]);
-  const [outgoing, setOutgoing] = useState<SwapRequest[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const fetchRequests = async () => {
-    setIsLoading(true);
-    try {
-      // You might have one or two endpoints for this
-      const [incomingRes, outgoingRes] = await Promise.all([
-        api.get('/swap-request/incoming'),
-        api.get('/swap-request/outgoing'),
-      ]);
-      setIncoming(incomingRes.data);
-      setOutgoing(outgoingRes.data);
-    } catch (error) {
-      console.error('Failed to fetch requests:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [slots, setSlots] = useState<any[]>([]);
+  const [incoming, setIncoming] = useState<any[]>([]);
+  const [outgoing, setOutgoing] = useState<any[]>([]);
+  const token = localStorage.getItem("token");
 
   useEffect(() => {
-    fetchRequests();
-  }, []);
+    const fetchData = async () => {
+      try {
+        // ✅ Fetch all swappable slots from other users
+        const slotsRes = await axios.get("http://localhost:5000/api/swappable-slots", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setSlots(slotsRes.data);
 
-  const handleResponse = async (requestId: string, accepted: boolean) => {
+        // ✅ Fetch incoming swap requests
+        const incomingRes = await axios.get("http://localhost:5000/api/swap-request/incoming", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setIncoming(incomingRes.data);
+
+        // ✅ Fetch outgoing swap requests
+        const outgoingRes = await axios.get("http://localhost:5000/api/swap-request/outgoing", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setOutgoing(outgoingRes.data);
+      } catch (err) {
+        console.error("❌ Failed to fetch swap data:", err);
+      }
+    };
+
+    fetchData();
+  }, [token]);
+
+  const handleResponse = async (id: string, status: string) => {
     try {
-      await api.post(`/swap-response/${requestId}`, { accepted });
-      fetchRequests(); // Refresh the lists
-    } catch (error) {
-      console.error('Failed to respond to request:', error);
+      await axios.post(
+        `http://localhost:5000/api/swap-response/${id}`,
+        { status },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      alert(`Swap request ${status}!`);
+      window.location.reload();
+    } catch (err) {
+      console.error("❌ Error responding to swap:", err);
     }
   };
 
-  if (isLoading) return <p>Loading your requests...</p>;
-
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-      <div>
-        <h2 className="text-2xl font-bold mb-4">Incoming Requests</h2>
-        <div className="space-y-4">
-          {incoming.filter(req => req.status === 'PENDING').map(req => (
-            <div key={req._id} className="bg-white p-4 rounded shadow-md">
-              <p>
-                <span className="font-bold">{req.requester.name}</span> wants to swap their{' '}
-                <span className="font-semibold text-blue-600">"{req.requesterSlot.title}"</span>{' '}
-                for your <span className="font-semibold text-green-600">"{req.responderSlot.title}"</span>.
-              </p>
-              <div className="mt-4 flex gap-4">
-                <button onClick={() => handleResponse(req._id, true)} className="bg-green-500 text-white px-4 py-2 rounded">Accept</button>
-                <button onClick={() => handleResponse(req._id, false)} className="bg-red-500 text-white px-4 py-2 rounded">Reject</button>
+    <div className="p-6 text-white">
+      <h2 className="text-2xl font-semibold mb-4">Swap Requests</h2>
+
+      {/* Incoming Requests */}
+      <section className="mb-8">
+        <h3 className="text-xl font-semibold mb-3">Incoming Requests</h3>
+        {incoming.length > 0 ? (
+          incoming.map((req) => (
+            <div
+              key={req._id}
+              className="bg-gray-800 rounded-xl p-4 mb-3 flex justify-between items-center"
+            >
+              <div>
+                <p><strong>From:</strong> {req.fromUser?.name}</p>
+                <p><strong>Event:</strong> {req.fromEvent?.title}</p>
+                <p><strong>Status:</strong> {req.status}</p>
+              </div>
+              {req.status === "PENDING" && (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleResponse(req._id, "accepted")}
+                    className="bg-green-600 px-3 py-1 rounded-md"
+                  >
+                    Accept
+                  </button>
+                  <button
+                    onClick={() => handleResponse(req._id, "rejected")}
+                    className="bg-red-600 px-3 py-1 rounded-md"
+                  >
+                    Reject
+                  </button>
+                </div>
+              )}
+            </div>
+          ))
+        ) : (
+          <p className="text-gray-400">No incoming requests.</p>
+        )}
+      </section>
+
+      {/* Outgoing Requests */}
+      <section>
+        <h3 className="text-xl font-semibold mb-3">Outgoing Requests</h3>
+        {outgoing.length > 0 ? (
+          outgoing.map((req) => (
+            <div
+              key={req._id}
+              className="bg-gray-700 rounded-xl p-4 mb-3 flex justify-between items-center"
+            >
+              <div>
+                <p><strong>To:</strong> {req.toUser?.name}</p>
+                <p><strong>Event:</strong> {req.toEvent?.title}</p>
+                <p><strong>Status:</strong> {req.status}</p>
               </div>
             </div>
-          ))}
-        </div>
-      </div>
-      <div>
-        <h2 className="text-2xl font-bold mb-4">Outgoing Requests</h2>
-        <div className="space-y-4">
-          {outgoing.map(req => (
-            <div key={req._id} className="bg-white p-4 rounded shadow-md">
-              <p>
-                You requested to swap your <span className="font-semibold text-green-600">"{req.requesterSlot.title}"</span>{' '}
-                for <span className="font-bold">{req.responder.name}'s</span>{' '}
-                <span className="font-semibold text-blue-600">"{req.responderSlot.title}"</span>.
-              </p>
-              <p className="mt-2">Status: <span className="font-bold">{req.status}</span></p>
-            </div>
-          ))}
-        </div>
-      </div>
+          ))
+        ) : (
+          <p className="text-gray-400">No outgoing requests.</p>
+        )}
+      </section>
     </div>
   );
 };

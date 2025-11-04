@@ -23,7 +23,7 @@ const SignupPage = () => {
 
     try {
       // Use the API endpoint your backend provides for registration
-      const response = await api.post('/auth/signup', { name, email, password });
+      const response = await api.post('/auth/register', { name, email, password });
 
       // If signup is successful, log the user in with the returned token
       login(response.data.token);
